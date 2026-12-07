@@ -12,14 +12,30 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  check:
+  fmt:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt
       - run: cargo fmt --check
+      - name: Generar patch de formato
+        if: failure()
+        run: cargo fmt && git diff > fmt.patch
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fmt-patch
+          path: fmt.patch
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - run: cargo clippy --all-targets -- -D warnings
 
   test:
