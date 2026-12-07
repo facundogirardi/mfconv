@@ -36,7 +36,10 @@ pub enum Value {
     Null,
     Text(String),
     /// Número exacto: `digits / 10^scale`.
-    Number { digits: i128, scale: u32 },
+    Number {
+        digits: i128,
+        scale: u32,
+    },
     Hex(String),
 }
 
@@ -148,7 +151,10 @@ mod tests {
         // 16 bytes = 31 dígitos, el máximo de COBOL.
         let mut bytes = vec![0x99; 15];
         bytes.push(0x9C);
-        assert_eq!(packed(&bytes), Ok(9_999_999_999_999_999_999_999_999_999_999));
+        assert_eq!(
+            packed(&bytes),
+            Ok(9_999_999_999_999_999_999_999_999_999_999)
+        );
     }
 
     #[test]

@@ -29,7 +29,13 @@ fn main() -> std::io::Result<()> {
         "20250101",
         7,
     ));
-    data.extend(record("0000099999", "Pérez Juan", [0x40; 7], "00000000", -1));
+    data.extend(record(
+        "0000099999",
+        "Pérez Juan",
+        [0x40; 7],
+        "00000000",
+        -1,
+    ));
     std::fs::write("samples/cuentas.dat", &data)?;
     let n = data.len();
     println!("samples/cuentas.dat: {n} bytes, {} registros", n / 52);

@@ -43,7 +43,10 @@ impl FieldType {
     }
 
     fn is_numeric(self) -> bool {
-        matches!(self, FieldType::Zoned | FieldType::Packed | FieldType::Binary)
+        matches!(
+            self,
+            FieldType::Zoned | FieldType::Packed | FieldType::Binary
+        )
     }
 }
 
@@ -131,7 +134,10 @@ impl Layout {
                 continue;
             }
             if !(4..=5).contains(&tokens.len()) {
-                return Err(err(line, "se esperaba: nombre inicio largo tipo [decimales]"));
+                return Err(err(
+                    line,
+                    "se esperaba: nombre inicio largo tipo [decimales]",
+                ));
             }
             let kind = FieldType::parse(tokens[3])
                 .ok_or_else(|| err(line, format!("tipo desconocido: {}", tokens[3])))?;
@@ -185,7 +191,10 @@ impl Layout {
 
     /// Decodifica un registro.
     pub fn decode(&self, record: &[u8]) -> Result<Vec<Value>, FieldError> {
-        self.fields.iter().map(|f| decode_field(f, record)).collect()
+        self.fields
+            .iter()
+            .map(|f| decode_field(f, record))
+            .collect()
     }
 }
 
@@ -297,7 +306,13 @@ mod tests {
         let l = Layout::parse(LAYOUT).unwrap();
         let e = l.decode(&[0x40; 6]).unwrap_err();
         assert_eq!(e.field, "importe");
-        assert!(matches!(e.source, DecodeError::Truncated { needed: 8, available: 6 }));
+        assert!(matches!(
+            e.source,
+            DecodeError::Truncated {
+                needed: 8,
+                available: 6
+            }
+        ));
     }
 
     #[test]

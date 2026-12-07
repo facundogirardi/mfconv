@@ -28,7 +28,13 @@ fn sample() -> Vec<u8> {
         "20250101",
         7,
     ));
-    data.extend(record("0000099999", "Pérez Juan", [0x40; 7], "00000000", -1));
+    data.extend(record(
+        "0000099999",
+        "Pérez Juan",
+        [0x40; 7],
+        "00000000",
+        -1,
+    ));
     data
 }
 
@@ -98,7 +104,10 @@ fn registro_invalido() {
     let out = mfconv(&["--layout", LAYOUT, "--skip-errors", path]);
     assert!(out.status.success());
     let err = stderr(&out);
-    assert!(err.contains("2 registros convertidos, 1 con errores"), "{err}");
+    assert!(
+        err.contains("2 registros convertidos, 1 con errores"),
+        "{err}"
+    );
 }
 
 #[test]
