@@ -1,0 +1,16 @@
+# Maestro de cuentas (RECFM=FB, LRECL=52)
+#
+#   01 REG-CUENTA.
+#      05 CTA-NUMERO     PIC X(10).
+#      05 CTA-TITULAR    PIC X(25).
+#      05 CTA-SALDO      PIC S9(11)V99 COMP-3.
+#      05 CTA-FECHA-ALTA PIC 9(8).
+#      05 CTA-SUCURSAL   PIC S9(4) COMP.
+record_length 52
+
+# nombre      inicio  largo  tipo    decimales
+cuenta        1       10     char
+titular       11      25     char
+saldo         36      7      packed  2
+fecha_alta    43      8      zoned
+sucursal      51      2      binary

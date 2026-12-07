@@ -1,0 +1,17 @@
+[package]
+name = "mfconv"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Convierte archivos binarios de mainframe (EBCDIC, COMP-3, zoned, binario) a CSV o JSON Lines"
+license = "MIT"
+repository = "https://github.com/facundogirardi/mfconv"
+keywords = ["mainframe", "ebcdic", "comp-3", "cobol", "cli"]
+categories = ["command-line-utilities", "encoding", "parsing"]
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
