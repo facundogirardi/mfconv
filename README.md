@@ -17,6 +17,11 @@ cuenta,titular,saldo,fecha_alta,sucursal
 3 registros convertidos, 0 con errores
 ```
 
+## Objetivo
+
+- Poder **leer archivos binarios de mainframe** (EBCDIC, COMP-3, binarios big-endian) y llevarlos a CSV o JSON Lines con precisión exacta.
+- Hacerlo con un binario chico, rápido y sin dependencias, escrito en Rust.
+
 ## Qué soporta
 
 | Tipo | COBOL | Ejemplo en bytes | Resultado |
@@ -100,6 +105,36 @@ El CI corre `cargo fmt`, `clippy -D warnings` y los tests en Linux, Windows y ma
 - [ ] Generar el layout directamente desde un copybook COBOL
 - [ ] Soporte de `OCCURS` y `REDEFINES`
 - [ ] Salida a Parquet
+
+## Cómo levantarlo
+
+Requisito: [Rust](https://rustup.rs) estable.
+
+```bash
+git clone https://github.com/facundogirardi/mfconv && cd mfconv
+cargo build --release
+cargo run --example gen_sample          # genera samples/cuentas.dat
+cargo run --release -- --layout samples/cuentas.layout samples/cuentas.dat
+```
+
+## Flujo de trabajo con Git
+
+- `main` es la rama estable: siempre compila y pasa los tests.
+- Cada cambio se hace en una rama corta que sale de `main`, con un prefijo según el tipo: `feat/`, `fix/`, `docs/` o `chore/`.
+- Los commits son chicos y describen qué cambia y por qué (por ejemplo, `fix: redondeo de importes negativos`).
+- Se abre un Pull Request contra `main`. GitHub Actions corre `cargo fmt --check`, `clippy` sin warnings y `cargo test`. Se mergea solo con el CI en verde.
+
+```bash
+git switch main && git pull
+git switch -c feat/mi-cambio
+# cambios + tests; antes de subir, lo mismo que corre el CI:
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+git add -A && git commit -m "feat: descripción del cambio"
+git push -u origin feat/mi-cambio
+gh pr create --fill
+```
 
 ## Licencia
 
