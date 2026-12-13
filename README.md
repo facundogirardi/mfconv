@@ -55,7 +55,7 @@ fecha_alta    43      8      zoned
 sucursal      51      2      binary          # PIC S9(4) COMP
 ```
 
-Al cargarlo se valida que los campos no se superpongan, que entren en el registro y que el largo sea válido para el tipo (COMP-3 hasta 16 bytes, binario de 2, 4 u 8).
+Al cargarlo se valida que los campos no se superpongan, que entren en el registro y que el largo sea válido para el tipo (COMP-3 hasta 16 bytes, binario de 1, 2, 4 u 8).
 
 ## Diseños de programas Natural
 
@@ -131,12 +131,22 @@ mfconv --layout <archivo> --describe [opciones]
       --skip-errors             informa y saltea registros inválidos
 ```
 
+Formatos de salida: `csv` (RFC 4180, con encabezado), `json` (un array con un objeto por registro) y `jsonl` (un objeto por línea, ideal para archivos grandes o `jq`).
+
+> Desde la versión con soporte Natural, `-f json` escribe un array JSON. Para la salida anterior, un objeto por línea, usar `-f jsonl`.
+
 ```bash
 cargo install --git https://github.com/facundogirardi/mfconv
 
 # generar el archivo de ejemplo y convertirlo
 cargo run --example gen_sample
 mfconv -l samples/cuentas.layout -f jsonl samples/cuentas.dat | jq .
+
+# el mismo archivo, con el diseño tomado del programa Natural
+mfconv -l samples/CUENTAS.NSP -r CUENTA -f json samples/cuentas.dat
+
+# documentar el diseño de un programa Natural
+mfconv -l samples/CUENTAS.NSP -r CUENTA --describe -o cuenta.csv
 ```
 
 También se puede usar como librería:
@@ -146,6 +156,17 @@ use mfconv::{decode, ebcdic};
 
 assert_eq!(ebcdic::decode(&[0xC8, 0xD6, 0xD3, 0xC1]), "HOLA");
 assert_eq!(decode::packed(&[0x01, 0x23, 0x45, 0x6D]), Ok(-123456));
+```
+
+Y el diseño de un fuente Natural:
+
+```rust
+use mfconv::natural;
+
+let fuente = "DEFINE DATA LOCAL\n1 #REG\n  2 #NUMERO (A10)\n  2 #SALDO (P11.2)\nEND-DEFINE";
+let diseño = natural::parse(fuente, Some("REG"), &|_| None).unwrap();
+assert_eq!(diseño.layout.record_length, 17);
+assert_eq!(diseño.layout.names(), vec!["#NUMERO", "#SALDO"]);
 ```
 
 ## Estructura
@@ -159,6 +180,8 @@ src/reader.rs   lectura de registros FB y VB (RDW)
 src/output.rs   CSV (RFC 4180), JSON y JSON Lines
 src/main.rs     CLI
 tests/cli.rs    tests de punta a punta sobre el binario
+examples/       gen_sample: genera samples/cuentas.dat en EBCDIC
+samples/        cuentas.layout, y el mismo diseño en Natural (CUENTAS.NSP + LDA CUENTAL.NSL)
 ```
 
 El CI corre `cargo fmt`, `clippy -D warnings` y los tests en Linux, Windows y macOS.
@@ -182,6 +205,8 @@ git clone https://github.com/facundogirardi/mfconv && cd mfconv
 cargo build --release
 cargo run --example gen_sample          # genera samples/cuentas.dat
 cargo run --release -- --layout samples/cuentas.layout samples/cuentas.dat
+cargo run --release -- --layout samples/CUENTAS.NSP --record CUENTA samples/cuentas.dat
+cargo run --release -- --layout samples/CUENTAS.NSP --record CUENTA --describe -f json
 ```
 
 ## Flujo de trabajo con Git
