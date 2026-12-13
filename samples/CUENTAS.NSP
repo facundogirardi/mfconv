@@ -1,0 +1,19 @@
+* CUENTAS - Listado del maestro de cuentas (RECFM=FB, LRECL=52)
+* El registro del archivo es #CUENTA; el resto son variables de trabajo.
+DEFINE DATA
+LOCAL USING CUENTAL
+LOCAL
+1 #CUENTA
+  2 #NUMERO       (A10)
+  2 #TITULAR      (A25)
+  2 #SALDO        (P11.2)   /* importe con 2 decimales
+  2 #FECHA-ALTA   (N8)
+  2 #SUCURSAL     (I2)
+1 #TOTAL          (P15.2) INIT <0>
+1 #MENSAJE        (A) DYNAMIC
+END-DEFINE
+*
+READ WORK FILE 1 #CUENTA
+  ADD #SALDO TO #TOTAL
+END-WORK
+END

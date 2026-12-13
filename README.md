@@ -4,7 +4,7 @@
 ![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust)
 ![Dependencias](https://img.shields.io/badge/dependencias-0-brightgreen)
 
-CLI en **Rust** que convierte archivos **binarios de mainframe** a **CSV** o **JSON Lines**, a partir del diseño de registro.
+CLI en **Rust** que convierte archivos **binarios de mainframe** a **CSV**, **JSON** o **JSON Lines**, a partir del diseño de registro. El diseño puede ser un layout propio o directamente un **programa o data area Natural** (`DEFINE DATA`), y también se puede exportar el diseño mismo a CSV o JSON.
 
 Cuando un archivo baja del mainframe en modo binario, no se puede abrir con nada: el texto está en **EBCDIC**, los importes en **COMP-3** (decimal empaquetado) y los contadores en binario big-endian. `mfconv` lo decodifica campo por campo con precisión exacta y sin dependencias externas.
 
@@ -19,7 +19,8 @@ cuenta,titular,saldo,fecha_alta,sucursal
 
 ## Objetivo
 
-- Poder **leer archivos binarios de mainframe** (EBCDIC, COMP-3, binarios big-endian) y llevarlos a CSV o JSON Lines con precisión exacta.
+- Poder **leer archivos binarios de mainframe** (EBCDIC, COMP-3, binarios big-endian) y llevarlos a CSV, JSON o JSON Lines con precisión exacta.
+- Usar los **diseños de los programas Natural** tal como están en el fuente, sin pasarlos a mano, y poder exportarlos a CSV o JSON.
 - Hacerlo con un binario chico, rápido y sin dependencias, escrito en Rust.
 
 ## Qué soporta
@@ -29,7 +30,7 @@ cuenta,titular,saldo,fecha_alta,sucursal
 | `char` | `PIC X(n)` | `C8 D6 D3 C1` (EBCDIC CP037) | `HOLA` |
 | `packed` | `PIC S9(n)V99 COMP-3` | `01 23 45 6D` | `-1234.56` |
 | `zoned` | `PIC S9(n)` DISPLAY | `F1 F2 D3` | `-123` |
-| `binary` | `PIC S9(4) COMP` (2, 4 u 8 bytes) | `FF FE` | `-2` |
+| `binary` | `PIC S9(4) COMP` (1, 2, 4 u 8 bytes) | `FF FE` | `-2` |
 | `hex` | cualquier cosa | `00 AB` | `00AB` |
 
 - Registros de **largo fijo** (RECFM=FB) o **variable con RDW** (RECFM=VB, `--rdw`)
@@ -56,16 +57,78 @@ sucursal      51      2      binary          # PIC S9(4) COMP
 
 Al cargarlo se valida que los campos no se superpongan, que entren en el registro y que el largo sea válido para el tipo (COMP-3 hasta 16 bytes, binario de 2, 4 u 8).
 
+## Diseños de programas Natural
+
+`--layout` también acepta un programa, subprograma o data area **Natural** (Software AG). Se detecta por la extensión (`.NSP`, `.NSN`, `.NSL`, `.NSA`, `.NSG`...) o porque el texto tiene `DEFINE DATA`; `--natural` lo fuerza.
+
+```text
+DEFINE DATA
+LOCAL USING CUENTAL
+LOCAL
+1 #CUENTA
+  2 #NUMERO       (A10)
+  2 #TITULAR      (A25)
+  2 #SALDO        (P11.2)
+  2 #FECHA-ALTA   (N8)
+  2 #SUCURSAL     (I2)
+1 #TOTAL          (P15.2) INIT <0>
+END-DEFINE
+```
+
+`--record` elige la estructura de nivel 1 que describe el registro del archivo (con o sin `#`). Sin `--record` se toman todas las de nivel 1, en orden, salvo las vistas.
+
+```
+$ mfconv -l samples/CUENTAS.NSP -r CUENTA samples/cuentas.dat
+#NUMERO,#TITULAR,#SALDO,#FECHA-ALTA,#SUCURSAL
+0000012345,"Núñez, Ana",1234567.89,20190315,101
+...
+```
+
+| Natural | Bytes | Se decodifica como |
+|---|---|---|
+| `An` | n | `char` |
+| `Nn.m` | n+m | `zoned` con m decimales |
+| `Pn.m` | (n+m)/2+1 | `packed` con m decimales |
+| `I1` / `I2` / `I4` | 1 / 2 / 4 | `binary` |
+| `D` / `T` | 4 / 7 | `packed` (P6 en días, P12 en décimas de segundo) |
+| `Bn`, `Un`, `F4`/`F8`, `L`, `C` | n, 2n, 4/8, 1, 2 | `hex` |
+
+- Arrays (`(A5/1:10)`, `(N3/1:5,1:2)`) y grupos con dimensión (`1 #TABLA (1:10)`): cada ocurrencia es una columna (`#NOMBRE(1)`, `#NOMBRE(1,2)`). Como en Natural, cada campo de un grupo con dimensión ocupa un bloque contiguo con todas sus ocurrencias.
+- `LOCAL/PARAMETER/GLOBAL USING`: la data area se busca en la carpeta del fuente (`CUENTAL.NSL`, sin distinguir mayúsculas). Si no está, se avisa y se sigue.
+- `REDEFINE` no agrega columnas: vale la definición original.
+- Comentarios (`*`, `**`, `/*`) e `INIT`/`CONST <...>` de varias líneas se ignoran. También entiende el listado del editor de data areas (`2 #NUMERO  N 10`).
+- Campos `DYNAMIC`, dimensiones variables (`1:#N`) y campos de vistas sin formato (el formato está en el DDM) no tienen posición fija: si quedan dentro del registro elegido, `mfconv` lo informa con la línea.
+
+### Exportar el diseño a CSV o JSON
+
+`--describe` no convierte datos: escribe el diseño de registro, un renglón por campo, en el formato elegido. Sirve para documentar un programa Natural o un layout.
+
+```
+$ mfconv -l samples/CUENTAS.NSP -r CUENTA --describe
+campo,inicio,fin,largo,tipo,decimales,formato
+#NUMERO,1,10,10,char,0,A10
+#TITULAR,11,35,25,char,0,A25
+#SALDO,36,42,7,packed,2,P11.2
+#FECHA-ALTA,43,50,8,zoned,0,N8
+#SUCURSAL,51,52,2,binary,0,I2
+
+$ mfconv -l samples/CUENTAS.NSP -r CUENTA --describe -f json -o cuenta.json
+```
+
 ## Uso
 
 ```
 mfconv --layout <archivo> [opciones] <entrada | ->
+mfconv --layout <archivo> --describe [opciones]
 
-  -l, --layout <archivo>   diseño de registro (obligatorio)
-  -f, --format <csv|jsonl> formato de salida (por defecto: csv)
-  -o, --output <archivo>   archivo de salida (por defecto: stdout)
-      --rdw                registros de largo variable con RDW (RECFM=VB)
-      --skip-errors        informa y saltea registros inválidos
+  -l, --layout <archivo>        diseño de registro o fuente Natural (obligatorio)
+  -f, --format <csv|json|jsonl> formato de salida (por defecto: csv)
+  -o, --output <archivo>        archivo de salida (por defecto: stdout)
+      --natural                 interpreta el layout como fuente Natural
+  -r, --record <nombre>         Natural: estructura de nivel 1 del registro
+  -d, --describe                exporta el diseño en lugar de convertir datos
+      --rdw                     registros de largo variable con RDW (RECFM=VB)
+      --skip-errors             informa y saltea registros inválidos
 ```
 
 ```bash
@@ -91,8 +154,9 @@ assert_eq!(decode::packed(&[0x01, 0x23, 0x45, 0x6D]), Ok(-123456));
 src/ebcdic.rs   tabla CP037 y conversión EBCDIC <-> Unicode
 src/decode.rs   COMP-3, zoned, binario y formateo decimal exacto
 src/layout.rs   parseo y validación del layout, decodificación de registros
+src/natural.rs  diseño de registro desde un DEFINE DATA de Natural
 src/reader.rs   lectura de registros FB y VB (RDW)
-src/output.rs   CSV (RFC 4180) y JSON Lines
+src/output.rs   CSV (RFC 4180), JSON y JSON Lines
 src/main.rs     CLI
 tests/cli.rs    tests de punta a punta sobre el binario
 ```
@@ -102,7 +166,10 @@ El CI corre `cargo fmt`, `clippy -D warnings` y los tests en Linux, Windows y ma
 ## Roadmap
 
 - [ ] Otras code pages (1047, 284 para español, 500)
+- [x] Tomar el diseño de un programa o data area Natural
+- [x] Exportar el diseño de registro a CSV o JSON
 - [ ] Generar el layout directamente desde un copybook COBOL
+- [ ] Fechas Natural (`D`/`T`) como fecha legible
 - [ ] Soporte de `OCCURS` y `REDEFINES`
 - [ ] Salida a Parquet
 

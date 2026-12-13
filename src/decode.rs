@@ -117,9 +117,10 @@ pub fn zoned(bytes: &[u8]) -> Result<i128, DecodeError> {
     Ok(n * sign_of(last >> 4)?)
 }
 
-/// Binario con signo big-endian (`COMP` / `COMP-4`) de 2, 4 u 8 bytes.
+/// Binario con signo big-endian (`COMP` / `COMP-4`, Natural `I1`/`I2`/`I4`) de 1, 2, 4 u 8 bytes.
 pub fn binary(bytes: &[u8]) -> Result<i128, DecodeError> {
     match *bytes {
+        [a] => Ok(i128::from(a as i8)),
         [a, b] => Ok(i128::from(i16::from_be_bytes([a, b]))),
         [a, b, c, d] => Ok(i128::from(i32::from_be_bytes([a, b, c, d]))),
         [a, b, c, d, e, f, g, h] => Ok(i128::from(i64::from_be_bytes([a, b, c, d, e, f, g, h]))),
@@ -169,6 +170,7 @@ mod tests {
     #[test]
     fn binario() {
         assert_eq!(binary(&[0xFF, 0xFE]), Ok(-2));
+        assert_eq!(binary(&[0xFE]), Ok(-2));
         assert_eq!(binary(&[0x00, 0x00, 0x01, 0x00]), Ok(256));
         assert_eq!(binary(&[0, 0, 0, 0, 0, 0, 0, 7]), Ok(7));
         assert_eq!(binary(&[1, 2, 3]), Err(DecodeError::InvalidLength(3)));

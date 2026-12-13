@@ -52,3 +52,5 @@ jobs:
         run: |
           cargo run --example gen_sample
           cargo run --release -- --layout samples/cuentas.layout samples/cuentas.dat
+          cargo run --release -- --layout samples/CUENTAS.NSP --record CUENTA samples/cuentas.dat
+          cargo run --release -- --layout samples/CUENTAS.NSP --record CUENTA --describe -f json
