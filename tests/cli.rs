@@ -117,3 +117,65 @@ fn argumentos_invalidos() {
     let out = mfconv(&["--zzz"]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+const NATURAL: &str = "samples/CUENTAS.NSP";
+
+#[test]
+fn layout_natural() {
+    let input = write_temp("nat.dat", &sample());
+    let path = input.to_str().unwrap();
+    let out = mfconv(&["-l", NATURAL, "--record", "#CUENTA", path]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        String::from_utf8(out.stdout.clone()).unwrap(),
+        "#NUMERO,#TITULAR,#SALDO,#FECHA-ALTA,#SUCURSAL\n\
+         0000012345,\"Núñez, Ana\",1234567.89,20190315,101\n\
+         0000067890,\"O'Brien \"\"Tito\"\"\",-42.50,20250101,7\n\
+         0000099999,Pérez Juan,,0,-1\n"
+    );
+}
+
+#[test]
+fn describe_natural() {
+    let out = mfconv(&["-l", NATURAL, "-r", "cuenta", "--describe"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        String::from_utf8(out.stdout.clone()).unwrap(),
+        "campo,inicio,fin,largo,tipo,decimales,formato\n\
+         #NUMERO,1,10,10,char,0,A10\n\
+         #TITULAR,11,35,25,char,0,A25\n\
+         #SALDO,36,42,7,packed,2,P11.2\n\
+         #FECHA-ALTA,43,50,8,zoned,0,N8\n\
+         #SUCURSAL,51,52,2,binary,0,I2\n"
+    );
+    assert!(stderr(&out).contains("5 campos, largo de registro 52"));
+
+    // la LDA de LOCAL USING se busca en la misma carpeta
+    let out = mfconv(&["-l", NATURAL, "-r", "CONTADORES", "-d", "-f", "json"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("[\n{\"campo\":\"#LEIDOS\""), "{text}");
+    assert!(
+        text.contains("{\"campo\":\"#POR-SUC(3)\",\"inicio\":15,\"fin\":19"),
+        "{text}"
+    );
+    assert!(text.ends_with("}\n]\n"), "{text}");
+}
+
+#[test]
+fn natural_con_dynamic() {
+    // sin --record se toman todas las estructuras, y #MENSAJE no tiene largo fijo
+    let out = mfconv(&["-l", NATURAL, "--describe"]);
+    assert!(!out.status.success());
+    let err = stderr(&out);
+    assert!(err.contains("#MENSAJE") && err.contains("DYNAMIC"), "{err}");
+}
+
+#[test]
+fn describe_layout_propio() {
+    let out = mfconv(&["-l", LAYOUT, "-d", "-f", "jsonl"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.lines().count(), 5);
+    assert!(text.contains("{\"campo\":\"saldo\",\"inicio\":36,\"fin\":42,\"largo\":7,\"tipo\":\"packed\",\"decimales\":2,\"formato\":null}"), "{text}");
+}

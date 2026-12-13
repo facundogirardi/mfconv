@@ -1,0 +1,6 @@
+* CUENTAL - LDA con contadores del listado
+DEFINE DATA LOCAL
+1 #CONTADORES
+  2 #LEIDOS       (I4)
+  2 #POR-SUC      (N5/1:3)
+END-DEFINE

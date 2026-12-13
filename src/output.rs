@@ -1,4 +1,4 @@
-//! Escritura de registros en CSV o JSON Lines.
+//! Escritura de registros en CSV, JSON (un array) o JSON Lines.
 
 use std::fmt::Write as _;
 use std::io::{self, Write};
@@ -9,6 +9,9 @@ use crate::decode::{format_decimal, Value};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Csv,
+    /// Un array JSON con un objeto por registro.
+    Json,
+    /// Un objeto JSON por línea.
     Jsonl,
 }
 
@@ -16,7 +19,8 @@ impl Format {
     pub fn parse(s: &str) -> Option<Format> {
         match s.to_ascii_lowercase().as_str() {
             "csv" => Some(Format::Csv),
-            "jsonl" | "ndjson" | "json" => Some(Format::Jsonl),
+            "json" => Some(Format::Json),
+            "jsonl" | "ndjson" => Some(Format::Jsonl),
             _ => None,
         }
     }
@@ -43,11 +47,24 @@ impl<W: Write> RecordWriter<W> {
     pub fn write(&mut self, values: &[Value]) -> io::Result<()> {
         match self.format {
             Format::Csv => self.write_csv(values),
-            Format::Jsonl => self.write_jsonl(values),
+            Format::Json => {
+                let sep = if self.header_written { ",\n" } else { "[\n" };
+                self.header_written = true;
+                let obj = self.json_object(values);
+                write!(self.out, "{sep}{obj}")
+            }
+            Format::Jsonl => {
+                let obj = self.json_object(values);
+                writeln!(self.out, "{obj}")
+            }
         }
     }
 
     pub fn finish(mut self) -> io::Result<W> {
+        if self.format == Format::Json {
+            let end = if self.header_written { "\n]\n" } else { "[]\n" };
+            self.out.write_all(end.as_bytes())?;
+        }
         self.out.flush()?;
         Ok(self.out)
     }
@@ -62,7 +79,7 @@ impl<W: Write> RecordWriter<W> {
         writeln!(self.out, "{}", row.join(","))
     }
 
-    fn write_jsonl(&mut self, values: &[Value]) -> io::Result<()> {
+    fn json_object(&self, values: &[Value]) -> String {
         let mut line = String::from("{");
         for (i, (name, value)) in self.names.iter().zip(values).enumerate() {
             if i > 0 {
@@ -77,7 +94,7 @@ impl<W: Write> RecordWriter<W> {
             }
         }
         line.push('}');
-        writeln!(self.out, "{line}")
+        line
     }
 }
 
@@ -145,6 +162,23 @@ mod tests {
             out,
             "{\"titular\":\"Núñez, \\\"Pepe\\\"\",\"saldo\":-123.45,\"obs\":null}\n"
         );
+    }
+
+    #[test]
+    fn json() {
+        let mut w = RecordWriter::new(Vec::new(), Format::Json, nombres());
+        w.write(&valores()).unwrap();
+        w.write(&[Value::Null, Value::Null, Value::Hex("00".into())])
+            .unwrap();
+        let out = String::from_utf8(w.finish().unwrap()).unwrap();
+        assert_eq!(
+            out,
+            "[\n{\"titular\":\"Núñez, \\\"Pepe\\\"\",\"saldo\":-123.45,\"obs\":null},\n\
+             {\"titular\":null,\"saldo\":null,\"obs\":\"00\"}\n]\n"
+        );
+
+        let w = RecordWriter::new(Vec::new(), Format::Json, nombres());
+        assert_eq!(w.finish().unwrap(), b"[]\n");
     }
 
     #[test]

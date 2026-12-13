@@ -42,6 +42,17 @@ impl FieldType {
         }
     }
 
+    /// Nombre del tipo, como se escribe en el layout.
+    pub fn name(self) -> &'static str {
+        match self {
+            FieldType::Char => "char",
+            FieldType::Zoned => "zoned",
+            FieldType::Packed => "packed",
+            FieldType::Binary => "binary",
+            FieldType::Hex => "hex",
+        }
+    }
+
     fn is_numeric(self) -> bool {
         matches!(
             self,
@@ -58,6 +69,8 @@ pub struct Field {
     pub length: usize,
     pub kind: FieldType,
     pub scale: u32,
+    /// Formato original cuando el layout sale de un fuente (por ejemplo `P11.2` en Natural).
+    pub source: String,
 }
 
 /// Error en el archivo de layout.
@@ -150,6 +163,7 @@ impl Layout {
                     Some(s) => number(line, "decimales", s)?,
                     None => 0,
                 },
+                source: String::new(),
             };
             validate_field(line, &field)?;
             fields.push((line, field));
@@ -198,7 +212,7 @@ impl Layout {
     }
 }
 
-fn validate_field(line: usize, f: &Field) -> Result<(), LayoutError> {
+pub(crate) fn validate_field(line: usize, f: &Field) -> Result<(), LayoutError> {
     if f.start == 0 || f.length == 0 {
         return Err(err(line, "inicio y largo deben ser mayores que cero"));
     }
@@ -208,8 +222,8 @@ fn validate_field(line: usize, f: &Field) -> Result<(), LayoutError> {
     match f.kind {
         FieldType::Packed if f.length > 16 => Err(err(line, "COMP-3 admite hasta 16 bytes")),
         FieldType::Zoned if f.length > 38 => Err(err(line, "zoned admite hasta 38 dígitos")),
-        FieldType::Binary if ![2, 4, 8].contains(&f.length) => {
-            Err(err(line, "binary debe medir 2, 4 u 8 bytes"))
+        FieldType::Binary if ![1, 2, 4, 8].contains(&f.length) => {
+            Err(err(line, "binary debe medir 1, 2, 4 u 8 bytes"))
         }
         _ => Ok(()),
     }
